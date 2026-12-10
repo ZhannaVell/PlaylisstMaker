@@ -4,7 +4,6 @@ package com.example.playlisstmaker.player.domain.model
 sealed interface AudioPlayerState {
     object Default : AudioPlayerState
     object Prepared : AudioPlayerState
-    object Playing : AudioPlayerState
-    object Paused : AudioPlayerState
-
+    class Playing(val progress: String) : AudioPlayerState
+    class Paused(val progress: String) : AudioPlayerState
 }

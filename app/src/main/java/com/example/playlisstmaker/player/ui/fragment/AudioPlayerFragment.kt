@@ -106,9 +106,9 @@ class AudioPlayerFragment : Fragment() {
 
     private fun updatePlayButton(state: AudioPlayerState) {
         val iconRes = when (state) {
-            AudioPlayerState.Playing -> R.drawable.ic_pause_100
+           is AudioPlayerState.Playing -> R.drawable.ic_pause_100
             AudioPlayerState.Prepared,
-            AudioPlayerState.Paused,
+            is AudioPlayerState.Paused,
             AudioPlayerState.Default -> R.drawable.ic_play_100
         }
         binding.btnPlay.setImageResource(iconRes)

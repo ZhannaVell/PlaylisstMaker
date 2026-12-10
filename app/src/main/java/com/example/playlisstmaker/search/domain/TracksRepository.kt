@@ -1,7 +1,9 @@
 package com.example.playlisstmaker.search.domain
 
 import com.example.playlisstmaker.search.domain.model.Track
+import com.example.playlisstmaker.utils.Resource
+import kotlinx.coroutines.flow.Flow
 
 interface TracksRepository {
-    suspend fun searchTracks(expression: String): List<Track>
+    fun searchTracks(expression: String): Flow<Resource<List<Track>>>
 }

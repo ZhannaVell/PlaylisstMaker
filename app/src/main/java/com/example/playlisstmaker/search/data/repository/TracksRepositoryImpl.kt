@@ -7,19 +7,24 @@ import com.example.playlisstmaker.search.data.dto.SearchTracksRequest
 import com.example.playlisstmaker.search.data.dto.TrackResponse
 import com.example.playlisstmaker.search.data.network.NetworkClient
 import com.example.playlisstmaker.utils.Constants
+import com.example.playlisstmaker.utils.Resource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 class TracksRepositoryImpl(
     private val networkClient: NetworkClient
 ) : TracksRepository {
 
-    override suspend fun searchTracks(expression: String): List<Track> {
+    override fun searchTracks(expression: String): Flow<Resource<List<Track>>> = flow {
         val response = networkClient.doRequest(SearchTracksRequest(expression))
 
-         if (response.resultCode == Response.ERROR_CODE) {
-            throw IllegalStateException("Server error: ${response.resultCode}")
+        if (response.resultCode == Response.ERROR_CODE) {
+            emit(Resource.Error("Ошибка сервера"))
+
+            return@flow
         }
-        return if (response is TrackResponse) {
-            response.results.map { dto ->
+        if (response is TrackResponse) {
+            val tracks = response.results.map { dto ->
                 Track(
                     trackId = dto.trackId,
                     trackName = dto.trackName ?: Constants.UNKNOWN_VALUE,
@@ -33,8 +38,9 @@ class TracksRepositoryImpl(
                     previewUrl = dto.previewUrl
                 )
             }
+            emit(Resource.Success(tracks))
         } else {
-            emptyList()
+            emit(Resource.Error("Неизвестный формат ответа"))
         }
     }
 
@@ -44,6 +50,7 @@ class TracksRepositoryImpl(
         val seconds = totalSeconds % SECONDS_IN_MINUTE
         return TIME_FORMAT.format(minutes, seconds)
     }
+
     companion object {
         private const val MILLIS_IN_SECOND = 1000
         private const val SECONDS_IN_MINUTE = 60

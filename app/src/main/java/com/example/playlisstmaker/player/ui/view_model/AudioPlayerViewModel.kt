@@ -2,17 +2,19 @@ package com.example.playlisstmaker.player.ui.view_model
 
 
 import android.media.MediaPlayer
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-
+import androidx.lifecycle.viewModelScope
 import com.example.playlisstmaker.player.domain.model.AudioPlayerState
 import com.example.playlisstmaker.player.ui.state.PlayerScreenState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 class AudioPlayerViewModel(
     private val url: String
@@ -23,20 +25,11 @@ class AudioPlayerViewModel(
 
     //LiveData состояние плеера
     private val playerStateLiveData = MutableLiveData(PlayerScreenState())
+    private var timerJob: Job? = null
     fun observeState(): LiveData<PlayerScreenState> = playerStateLiveData
 
 
     private val timeFormatter = SimpleDateFormat(TIME_FORMAT, Locale.getDefault())
-
-    private val handler = Handler(Looper.getMainLooper())
-    private val progressRunnable = object : Runnable {
-        override fun run() {
-            if (playerState == AudioPlayerState.Playing) {
-                updateState(progress = formatTime(mediaPlayer.currentPosition))
-                handler.postDelayed(this, UPDATE_INTERVAL)
-            }
-        }
-    }
 
     init {
         preparePlayer(url)
@@ -44,14 +37,14 @@ class AudioPlayerViewModel(
 
     fun playPause() {
         when (playerState) {
-            AudioPlayerState.Playing -> pausePlayer()
-            AudioPlayerState.Prepared, AudioPlayerState.Paused -> startPlayer()
+            is AudioPlayerState.Playing -> pausePlayer()
+            is AudioPlayerState.Prepared, is AudioPlayerState.Paused -> startPlayer()
             AudioPlayerState.Default -> Log.d(TAG, "Player isn't ready")
         }
     }
 
     fun onPause() {
-        if (playerState == AudioPlayerState.Playing) {
+        if (playerState is AudioPlayerState.Playing) {
             pausePlayer()
         }
     }
@@ -73,7 +66,7 @@ class AudioPlayerViewModel(
             mediaPlayer.setOnCompletionListener {
                 playerState = AudioPlayerState.Prepared
                 updateState(progress = PlayerScreenState.DEFAULT_TIME)
-                stopProgressUpdates()
+                timerJob?.cancel()
             }
 //При ошибке
             mediaPlayer.setOnErrorListener { _, what, extra ->
@@ -93,24 +86,25 @@ class AudioPlayerViewModel(
 
     private fun startPlayer() {
         mediaPlayer.start()
-        playerState = AudioPlayerState.Playing
+        playerState = AudioPlayerState.Playing(PlayerScreenState.DEFAULT_TIME)
         updateState()
-        startProgressUpdates()
+        startTimer()
     }
 
     private fun pausePlayer() {
         mediaPlayer.pause()
-        playerState = AudioPlayerState.Paused
+        timerJob?.cancel()
+        playerState = AudioPlayerState.Paused(formatTime(mediaPlayer.currentPosition))
         updateState()
-        stopProgressUpdates()
     }
 
-    private fun startProgressUpdates() {
-        handler.post(progressRunnable)
-    }
-
-    private fun stopProgressUpdates() {
-        handler.removeCallbacks(progressRunnable)
+    private fun startTimer() {
+        timerJob = viewModelScope.launch {
+            while (mediaPlayer.isPlaying) {
+                delay(UPDATE_INTERVAL.milliseconds)
+                updateState(progress = formatTime(mediaPlayer.currentPosition))
+            }
+        }
     }
 
     private fun formatTime(millis: Int): String {
@@ -127,15 +121,14 @@ class AudioPlayerViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        stopProgressUpdates()
+        timerJob?.cancel()
         mediaPlayer.release()
         Log.d(TAG, "ViewModel cleared, MediaPlayer released")
     }
+
     companion object {
         private const val TAG = "AudioPlayerViewModel"
         private const val UPDATE_INTERVAL = 300L
         private const val TIME_FORMAT = "mm:ss"
     }
-
-
 }
