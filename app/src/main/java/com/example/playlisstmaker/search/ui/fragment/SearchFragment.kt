@@ -2,8 +2,6 @@ package com.example.playlisstmaker.search.ui.fragment
 
 import android.content.Context
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +10,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.example.playlisstmaker.R
 import com.example.playlisstmaker.databinding.FragmentSearchBinding
@@ -21,7 +20,9 @@ import com.example.playlisstmaker.search.ui.adapter.TrackAdapter
 import com.example.playlisstmaker.search.ui.model.TrackParcelable
 import com.example.playlisstmaker.search.ui.state.SearchState
 import com.example.playlisstmaker.search.ui.view_model.SearchViewModel
-import com.example.playlisstmaker.utils.Constants
+import com.example.playlisstmaker.utils.Constants.CLICK_DEBOUNCE_DELAY
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class SearchFragment : Fragment() {
@@ -35,7 +36,7 @@ class SearchFragment : Fragment() {
     private lateinit var historyAdapter: TrackAdapter
 
     private var isClickAllowed = true
-    private val handler = Handler(Looper.getMainLooper())
+
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -121,7 +122,10 @@ class SearchFragment : Fragment() {
         val current = isClickAllowed
         if (isClickAllowed) {
             isClickAllowed = false
-            handler.postDelayed({ isClickAllowed = true }, Constants.CLICK_DEBOUNCE_DELAY)
+            viewLifecycleOwner.lifecycleScope.launch {
+                delay(CLICK_DEBOUNCE_DELAY)
+                isClickAllowed = true
+            }
         }
         return current
     }
