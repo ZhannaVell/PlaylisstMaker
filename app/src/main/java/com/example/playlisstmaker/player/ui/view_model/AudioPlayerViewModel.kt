@@ -99,6 +99,7 @@ class AudioPlayerViewModel(
     }
 
     private fun startTimer() {
+        timerJob?.cancel()
         timerJob = viewModelScope.launch {
             while (mediaPlayer.isPlaying) {
                 delay(UPDATE_INTERVAL.milliseconds)
